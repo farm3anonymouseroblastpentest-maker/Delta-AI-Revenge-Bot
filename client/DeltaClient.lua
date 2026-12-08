@@ -1,7 +1,7 @@
 -- Delta AI Revenge Bot — mobile-friendly automatic chat review
 -- Captures only chat messages exposed to this client. Suggestions are not auto-sent.
 
-local BACKEND_URL = "https://delta-ai-revenge-bot.onrender.com/analyze"
+local BACKEND_URL = "https://delta-ai-revenge-bot-us.onrender.com/analyze"
 local RESPONSE_DELAY = 2.4
 local COOLDOWN = 8
 
