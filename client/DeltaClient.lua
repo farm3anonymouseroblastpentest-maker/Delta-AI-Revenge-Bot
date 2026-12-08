@@ -1,5 +1,5 @@
--- Delta AI Revenge Bot — Maximum Insanity Edition
--- Manual-review client. It does not scrape protected chat or auto-send messages.
+-- Delta AI Revenge Bot — mobile-friendly automatic chat review
+-- Captures only chat messages exposed to this client. Suggestions are not auto-sent.
 
 local BACKEND_URL = "https://delta-ai-revenge-bot.onrender.com/analyze"
 local RESPONSE_DELAY = 2.4
@@ -7,106 +7,216 @@ local COOLDOWN = 8
 
 local Players = game:GetService("Players")
 local HttpService = game:GetService("HttpService")
+local TextChatService = game:GetService("TextChatService")
+local UserInputService = game:GetService("UserInputService")
 local localPlayer = Players.LocalPlayer
 local requestFn = (syn and syn.request) or http_request or request
+
+if not localPlayer then
+    warn("[Delta AI] LocalPlayer unavailable.")
+    return
+end
+
+local oldGui = nil
+pcall(function()
+    oldGui = (game:GetService("CoreGui")):FindFirstChild("DeltaAIRevengeBot")
+end)
+if not oldGui then
+    pcall(function()
+        oldGui = localPlayer:WaitForChild("PlayerGui"):FindFirstChild("DeltaAIRevengeBot")
+    end)
+end
+if oldGui then oldGui:Destroy() end
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "DeltaAIRevengeBot"
 gui.ResetOnSpawn = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
-local ok = pcall(function() gui.Parent = game:GetService("CoreGui") end)
-if not ok or not gui.Parent then
+local parented = pcall(function()
+    gui.Parent = game:GetService("CoreGui")
+end)
+if not parented or not gui.Parent then
     gui.Parent = localPlayer:WaitForChild("PlayerGui")
 end
 
 local frame = Instance.new("Frame")
-frame.Size = UDim2.new(0, 310, 0, 250)
-frame.Position = UDim2.new(0.5, -155, 0.5, -125)
+frame.Name = "Main"
+frame.Size = UDim2.new(0, 285, 0, 218)
+frame.Position = UDim2.new(0.5, -142, 0.55, -109)
 frame.BackgroundColor3 = Color3.fromRGB(24, 24, 32)
 frame.BorderSizePixel = 0
+frame.Active = true
 frame.Parent = gui
 Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 10)
 
+local top = Instance.new("Frame")
+top.Size = UDim2.new(1, 0, 0, 34)
+top.BackgroundColor3 = Color3.fromRGB(42, 36, 62)
+top.BorderSizePixel = 0
+top.Active = true
+top.Parent = frame
+Instance.new("UICorner", top).CornerRadius = UDim.new(0, 10)
+
 local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, -16, 0, 30)
-title.Position = UDim2.new(0, 8, 0, 6)
+title.Size = UDim2.new(1, -92, 1, 0)
+title.Position = UDim2.new(0, 10, 0, 0)
 title.BackgroundTransparency = 1
-title.Text = "DELTA AI REVENGE BOT"
+title.Text = "DELTA AI  •  CHAT REVIEW"
 title.TextColor3 = Color3.new(1, 1, 1)
 title.Font = Enum.Font.GothamBold
-title.TextSize = 15
-title.Parent = frame
+title.TextSize = 12
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = top
 
-local input = Instance.new("TextBox")
-input.Size = UDim2.new(1, -20, 0, 72)
-input.Position = UDim2.new(0, 10, 0, 42)
-input.BackgroundColor3 = Color3.fromRGB(39, 39, 50)
-input.TextColor3 = Color3.new(1, 1, 1)
-input.PlaceholderText = "Paste the message to review..."
-input.Text = ""
-input.TextWrapped = true
-input.TextYAlignment = Enum.TextYAlignment.Top
-input.ClearTextOnFocus = false
-input.Font = Enum.Font.Gotham
-input.TextSize = 13
-input.Parent = frame
-Instance.new("UICorner", input).CornerRadius = UDim.new(0, 7)
+local function makeTopButton(text, x, color)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(0, 27, 0, 25)
+    b.Position = UDim2.new(1, x, 0, 4)
+    b.BackgroundColor3 = color
+    b.TextColor3 = Color3.new(1, 1, 1)
+    b.Text = text
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 14
+    b.Parent = top
+    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+    return b
+end
 
-local analyze = Instance.new("TextButton")
-analyze.Size = UDim2.new(0.48, -5, 0, 32)
-analyze.Position = UDim2.new(0, 10, 0, 122)
-analyze.BackgroundColor3 = Color3.fromRGB(100, 65, 190)
-analyze.TextColor3 = Color3.new(1, 1, 1)
-analyze.Text = "ANALYZE"
-analyze.Font = Enum.Font.GothamBold
-analyze.TextSize = 13
-analyze.Parent = frame
-Instance.new("UICorner", analyze).CornerRadius = UDim.new(0, 7)
+local minimizeButton = makeTopButton("—", -62, Color3.fromRGB(82, 75, 105))
+local closeButton = makeTopButton("×", -31, Color3.fromRGB(150, 65, 72))
 
-local copy = Instance.new("TextButton")
-copy.Size = UDim2.new(0.48, -5, 0, 32)
-copy.Position = UDim2.new(0.52, 0, 0, 122)
-copy.BackgroundColor3 = Color3.fromRGB(55, 115, 85)
-copy.TextColor3 = Color3.new(1, 1, 1)
-copy.Text = "COPY"
-copy.Font = Enum.Font.GothamBold
-copy.TextSize = 13
-copy.Parent = frame
-Instance.new("UICorner", copy).CornerRadius = UDim.new(0, 7)
+local status = Instance.new("TextLabel")
+status.Size = UDim2.new(1, -18, 0, 20)
+status.Position = UDim2.new(0, 9, 0, 39)
+status.BackgroundTransparency = 1
+status.Text = "Listening for client-visible chat..."
+status.TextColor3 = Color3.fromRGB(160, 220, 180)
+status.Font = Enum.Font.Gotham
+status.TextSize = 10
+status.TextXAlignment = Enum.TextXAlignment.Left
+status.Parent = frame
+
+local messageBox = Instance.new("TextLabel")
+messageBox.Size = UDim2.new(1, -18, 0, 66)
+messageBox.Position = UDim2.new(0, 9, 0, 61)
+messageBox.BackgroundColor3 = Color3.fromRGB(38, 38, 50)
+messageBox.TextColor3 = Color3.fromRGB(235, 235, 245)
+messageBox.Text = "Waiting for a chat message..."
+messageBox.TextWrapped = true
+messageBox.TextXAlignment = Enum.TextXAlignment.Left
+messageBox.TextYAlignment = Enum.TextYAlignment.Top
+messageBox.Font = Enum.Font.Gotham
+messageBox.TextSize = 11
+messageBox.Parent = frame
+Instance.new("UICorner", messageBox).CornerRadius = UDim.new(0, 7)
 
 local output = Instance.new("TextLabel")
-output.Size = UDim2.new(1, -20, 0, 78)
-output.Position = UDim2.new(0, 10, 0, 164)
-output.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
-output.TextColor3 = Color3.fromRGB(235, 235, 245)
-output.Text = "Ready. Paste a message for manual review."
+output.Size = UDim2.new(1, -18, 0, 58)
+output.Position = UDim2.new(0, 9, 0, 134)
+output.BackgroundColor3 = Color3.fromRGB(32, 32, 43)
+output.TextColor3 = Color3.fromRGB(245, 220, 170)
+output.Text = "Suggested replies will appear here. Nothing is sent automatically."
 output.TextWrapped = true
 output.TextXAlignment = Enum.TextXAlignment.Left
 output.TextYAlignment = Enum.TextYAlignment.Top
 output.Font = Enum.Font.Gotham
-output.TextSize = 12
+output.TextSize = 11
 output.Parent = frame
 Instance.new("UICorner", output).CornerRadius = UDim.new(0, 7)
 
+local mini = Instance.new("TextButton")
+mini.Name = "RestoreButton"
+mini.Size = UDim2.new(0, 48, 0, 48)
+mini.Position = UDim2.new(1, -62, 0.65, 0)
+mini.BackgroundColor3 = Color3.fromRGB(91, 62, 160)
+mini.TextColor3 = Color3.new(1, 1, 1)
+mini.Text = "AI"
+mini.Font = Enum.Font.GothamBold
+mini.TextSize = 15
+mini.Visible = false
+mini.Active = true
+mini.Parent = gui
+Instance.new("UICorner", mini).CornerRadius = UDim.new(1, 0)
+
+-- Drag the title bar (or minimized bubble) with touch or mouse.
+local function makeDraggable(handle, target)
+    local dragging = false
+    local dragInput, dragStart, startPosition
+    handle.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPosition = target.Position
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then dragging = false end
+            end)
+        end
+    end)
+    handle.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+            dragInput = input
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and input == dragInput then
+            local delta = input.Position - dragStart
+            target.Position = UDim2.new(
+                startPosition.X.Scale, startPosition.X.Offset + delta.X,
+                startPosition.Y.Scale, startPosition.Y.Offset + delta.Y
+            )
+        end
+    end)
+end
+makeDraggable(top, frame)
+makeDraggable(mini, mini)
+
+minimizeButton.MouseButton1Click:Connect(function()
+    frame.Visible = false
+    mini.Visible = true
+end)
+mini.MouseButton1Click:Connect(function()
+    mini.Visible = false
+    frame.Visible = true
+end)
+closeButton.MouseButton1Click:Connect(function()
+    gui:Destroy()
+end)
+
 local lastRequest = 0
 local latestComeback = ""
+local lastMessageKey = ""
+local busy = false
 
-analyze.MouseButton1Click:Connect(function()
-    if os.clock() - lastRequest < COOLDOWN then
-        output.Text = "Please wait before analyzing another message."
+local function analyzeMessage(sender, message)
+    if type(message) ~= "string" then return end
+    message = message:gsub("^%s+", ""):gsub("%s+$", "")
+    if message == "" or #message > 1200 then return end
+    if sender == localPlayer.Name or sender == localPlayer.DisplayName then return end
+
+    local key = tostring(sender) .. ":" .. message
+    if key == lastMessageKey then return end
+    lastMessageKey = key
+
+    messageBox.Text = tostring(sender) .. ": " .. message
+    if busy then
+        status.Text = "New chat seen; waiting for current review..."
         return
     end
-    local message = input.Text:gsub("^%s+", ""):gsub("%s+$", "")
-    if message == "" then output.Text = "Paste a message first." return end
+    local remaining = COOLDOWN - (os.clock() - lastRequest)
+    if remaining > 0 then
+        status.Text = "Listening. Cooldown " .. tostring(math.ceil(remaining)) .. "s."
+        return
+    end
     if type(requestFn) ~= "function" then
-        output.Text = "No supported HTTP request function is available in this Delta environment."
+        status.Text = "Delta HTTP request function unavailable."
         return
     end
 
+    busy = true
     lastRequest = os.clock()
-    analyze.Text = "WAIT"
+    status.Text = "Reviewing message from " .. tostring(sender) .. "..."
     output.Text = "Analyzing..."
-
     task.spawn(function()
         local sent, response = pcall(function()
             return requestFn({
@@ -118,47 +228,68 @@ analyze.MouseButton1Click:Connect(function()
         end)
 
         if not sent or type(response) ~= "table" then
-            output.Text = "Request failed. Check the backend URL and Delta HTTP support."
-            analyze.Text = "ANALYZE"
+            status.Text = "Request failed; check Delta HTTP support/backend."
+            output.Text = "Could not contact the AI service."
+            busy = false
             return
         end
-
-        local status = tonumber(response.StatusCode or response.Status or 0)
-        if status < 200 or status >= 300 then
-            output.Text = "Backend returned HTTP " .. tostring(status) .. ". Check deployment settings."
-            analyze.Text = "ANALYZE"
+        local httpStatus = tonumber(response.StatusCode or response.Status or 0)
+        if httpStatus < 200 or httpStatus >= 300 then
+            status.Text = "Backend HTTP " .. tostring(httpStatus)
+            output.Text = "The AI service returned an error."
+            busy = false
             return
         end
-
         local decoded, data = pcall(function()
             return HttpService:JSONDecode(response.Body or "")
         end)
         if not decoded or type(data) ~= "table" then
-            output.Text = "Could not read the backend response."
-            analyze.Text = "ANALYZE"
+            status.Text = "Invalid backend response."
+            busy = false
             return
         end
 
         task.wait(RESPONSE_DELAY)
         if data.targeted == true and type(data.comeback) == "string" and data.comeback ~= "" then
             latestComeback = data.comeback
-            output.Text = "COMEBACK:\n" .. latestComeback
+            output.Text = "SUGGESTION (review before sending):\n" .. latestComeback
+            status.Text = "Targeted message reviewed."
         else
             latestComeback = ""
             output.Text = "No clear personal attack detected. Ignoring generic trash talk."
+            status.Text = "Listening for chat..."
         end
-        analyze.Text = "ANALYZE"
+        busy = false
     end)
-end)
+end
 
-copy.MouseButton1Click:Connect(function()
-    if latestComeback == "" then output.Text = "Nothing to copy yet." return end
-    if type(setclipboard) == "function" then
-        local copied = pcall(setclipboard, latestComeback)
-        output.Text = copied and "Copied. Review before sending." or "Clipboard copy failed."
-    else
-        output.Text = "Clipboard unavailable. Copy the displayed text manually."
+-- Legacy chat event, where available.
+for _, player in ipairs(Players:GetPlayers()) do
+    if player ~= localPlayer then
+        player.Chatted:Connect(function(message)
+            analyzeMessage(player.Name, message)
+        end)
+    end
+end
+Players.PlayerAdded:Connect(function(player)
+    if player ~= localPlayer then
+        player.Chatted:Connect(function(message)
+            analyzeMessage(player.Name, message)
+        end)
     end
 end)
 
-print("[Delta AI] Review panel loaded.")
+-- New TextChatService event, when Roblox exposes it to this client.
+pcall(function()
+    TextChatService.MessageReceived:Connect(function(textMessage)
+        if not textMessage or not textMessage.TextSource then return end
+        local userId = textMessage.TextSource.UserId
+        if userId == localPlayer.UserId then return end
+        local sender = "Player"
+        local player = Players:GetPlayerByUserId(userId)
+        if player then sender = player.Name end
+        analyzeMessage(sender, textMessage.Text)
+    end)
+end)
+
+print("[Delta AI] Mobile chat-review client loaded. Drag the title bar; — minimizes; × closes.")
