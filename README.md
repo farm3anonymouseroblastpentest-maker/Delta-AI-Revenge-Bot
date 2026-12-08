@@ -34,3 +34,22 @@ Paste a message into the panel, press Analyze, review the result, and use Copy i
 ## API
 - `GET /health`
 - `POST /analyze` with JSON: `{"message":"..."}`
+
+
+## One-click-style Render setup
+
+This repository includes `render.yaml` for a Render Blueprint deployment.
+
+1. Open [Render](https://render.com/) and create/sign in to an account.
+2. Connect the GitHub account that owns this repository. Render's docs say private repositories can be selected after the Git provider is connected.
+3. In the Render Dashboard choose **New > Blueprint** and select `farm3anonymouseroblastpentest-maker/Delta-AI-Revenge-Bot`.
+4. Review the service named `delta-ai-revenge-bot`. The blueprint sets the root directory to `backend`, build command to `npm install`, start command to `npm start`, and health check to `/health`.
+5. When prompted, enter `OPENAI_API_KEY` as a secret in Render. Do not paste it into GitHub or this README.
+6. Deploy. When it finishes, open the service URL plus `/health`. A configured service should return JSON with `"ok":true` and `"configured":true`.
+7. Copy the service's HTTPS URL and add `/analyze` to it. Put that full URL into `BACKEND_URL` in `client/DeltaClient.lua`.
+
+### Free-host limitations and API billing
+
+Render currently offers free web services for testing/hobby projects, but they spin down after 15 minutes without inbound traffic; the first request after sleep can take about a minute. Free services also have usage limits and are not recommended for production. See [Render's free-instance limits](https://render.com/docs/free).
+
+OpenAI API billing is separate from ChatGPT billing. A ChatGPT Free account does not automatically include API usage credits. Check API billing and pricing before adding an API key: [OpenAI billing explanation](https://help.openai.com/en/articles/9039756-managing-billing-for-the-api-platform).
