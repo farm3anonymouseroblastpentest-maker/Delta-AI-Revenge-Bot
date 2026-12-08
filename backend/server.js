@@ -54,7 +54,6 @@ app.post("/analyze", async (req, res) => {
         systemInstruction: { parts: [{ text: instructions }] },
         contents: [{ role: "user", parts: [{ text: message }] }],
         generationConfig: {
-          temperature: 0.9,
           responseMimeType: "application/json",
           responseSchema: {
             type: "OBJECT",
