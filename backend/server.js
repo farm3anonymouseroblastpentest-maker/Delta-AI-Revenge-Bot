@@ -7,6 +7,8 @@ const apiKey = process.env.GEMINI_API_KEY;
 const model = process.env.GEMINI_MODEL || "gemini-2.5-flash-lite";
 
 app.disable("x-powered-by");
+// Render runs Express behind one trusted reverse proxy.
+app.set("trust proxy", 1);
 app.use(express.json({ limit: "8kb" }));
 app.use("/analyze", rateLimit({
   windowMs: 60 * 1000,
