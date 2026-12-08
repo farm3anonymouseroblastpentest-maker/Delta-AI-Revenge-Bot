@@ -292,4 +292,36 @@ pcall(function()
     end)
 end)
 
+-- Watch only the local character's death. Attribute a killer only when the game
+-- supplies a standard creator ObjectValue; many games do not expose one.
+local watchedCharacter
+local function watchLocalCharacter(character)
+    if watchedCharacter == character then return end
+    watchedCharacter = character
+    local humanoid = character:WaitForChild("Humanoid", 10)
+    if not humanoid then return end
+    humanoid.Died:Connect(function()
+        local creatorTag
+        for _, container in ipairs({humanoid, character}) do
+            local tag = container:FindFirstChild("creator") or container:FindFirstChild("Creator")
+            if tag and tag:IsA("ObjectValue") then
+                creatorTag = tag
+                break
+            end
+        end
+        local killer = creatorTag and creatorTag.Value
+        if killer and killer:IsA("Player") and killer ~= localPlayer then
+            analyzeMessage(killer.Name, "[GAME_EVENT:YOU_WERE_KILLED] " .. killer.Name .. " eliminated you in-game.")
+        else
+            status.Text = "You were eliminated, but this game did not expose reliable killer attribution."
+            messageBox.Text = "Your character was eliminated. Killer unknown."
+        end
+    end)
+end
+
+if localPlayer.Character then
+    task.spawn(watchLocalCharacter, localPlayer.Character)
+end
+localPlayer.CharacterAdded:Connect(watchLocalCharacter)
+
 print("[Delta AI] Mobile chat-review client loaded. Drag the title bar; — minimizes; × closes.")
