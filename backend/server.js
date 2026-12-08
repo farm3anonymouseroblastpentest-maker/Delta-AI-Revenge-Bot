@@ -4,7 +4,11 @@ const rateLimit = require("express-rate-limit");
 const app = express();
 const port = Number(process.env.PORT || 3000);
 const apiKey = process.env.GEMINI_API_KEY;
-const model = process.env.GEMINI_MODEL || "gemini-2.5-flash-lite";
+const configuredModel = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+// Google reports gemini-2.5-flash-lite is no longer available to new users.
+const model = configuredModel === "gemini-2.5-flash-lite"
+  ? "gemini-3.5-flash-lite"
+  : configuredModel;
 
 app.disable("x-powered-by");
 // Render runs Express behind one trusted reverse proxy.
