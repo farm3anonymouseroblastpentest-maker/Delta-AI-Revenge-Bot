@@ -65,8 +65,16 @@ app.post("/analyze", async (req, res) => {
 
     const body = await upstream.json();
     if (!upstream.ok) {
-      console.error("Gemini returned HTTP", upstream.status);
-      return res.status(502).json({ error: "AI provider request failed; check Gemini API key, model access, and quota" });
+      const providerMessage = typeof body?.error?.message === "string"
+        ? body.error.message.slice(0, 500)
+        : "No provider error message returned";
+      console.error("Gemini request failed:", {
+        status: upstream.status,
+        statusText: upstream.statusText,
+        model,
+        message: providerMessage
+      });
+      return res.status(502).json({ error: "AI provider request failed; check the Render logs for the Gemini status and message" });
     }
 
     const raw = body.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "{}";
