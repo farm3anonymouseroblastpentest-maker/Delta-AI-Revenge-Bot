@@ -1,7 +1,7 @@
 -- Delta AI Revenge Bot — Maximum Insanity Edition
 -- Manual-review client. It does not scrape protected chat or auto-send messages.
 
-local BACKEND_URL = "https://YOUR-HOST.example/analyze" -- Replace after backend deployment
+local BACKEND_URL = "https://delta-ai-revenge-bot.onrender.com/analyze"
 local RESPONSE_DELAY = 2.4
 local COOLDOWN = 8
 
@@ -100,10 +100,6 @@ analyze.MouseButton1Click:Connect(function()
     if message == "" then output.Text = "Paste a message first." return end
     if type(requestFn) ~= "function" then
         output.Text = "No supported HTTP request function is available in this Delta environment."
-        return
-    end
-    if BACKEND_URL:find("YOUR%-HOST") then
-        output.Text = "Set BACKEND_URL after deploying your backend."
         return
     end
 
