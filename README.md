@@ -1,55 +1,51 @@
 # Delta AI Revenge Bot — Maximum Insanity Edition
 
-A Delta Android Lua client plus a Node.js AI backend for generating short, absurd, non-threatening comebacks from messages you manually submit.
+A Delta Android Lua client plus a Node.js backend that generates short, absurd, non-threatening comebacks from messages you manually submit.
 
-## What this starter does
+## Current features
 - Private in-game review panel with a message input.
-- Sends only the message you paste to your own backend.
-- Detects whether the text appears directed at you and returns one short comedic comeback.
-- Supports multilingual/slang interpretation when the model can understand it.
-- Uses a 2.4-second display delay and an 8-second local cooldown.
-- Copies the comeback if the executor provides `setclipboard`.
-- Never automatically sends public chat messages.
+- Sends only the message you paste to your backend.
+- Uses Gemini to judge whether the message appears directed at you and suggest one short comeback.
+- Multilingual/slang interpretation when the model understands the text.
+- 2.4-second display pacing and an 8-second local cooldown.
+- Copy button when the executor provides `setclipboard`.
+- No automatic public-chat sending.
 
-## Limits
-This does not bypass Roblox chat privacy/filtering or read protected chat. It cannot universally identify killers, detect T-bagging, infer intent from facing/proximity alone, or reliably read game-specific events. Those depend on what each experience exposes to the client. Review every suggested line before sending and follow the experience's chat rules.
+## Important limits
+This does not bypass Roblox chat privacy or filtering and does not read protected chat. It cannot universally identify killers, detect T-bagging, or infer intent from facing/proximity alone. Those features depend on what an individual experience exposes to the client. Review every suggestion before sending and follow the experience's chat rules.
 
-## Deploy the backend
-GitHub stores code; it does not run the API. Deploy the `backend` folder to a Node.js host that supports environment variables and HTTPS.
+## Free-tier setup overview
+The backend is configured for Google's Gemini API, with `gemini-2.5-flash-lite` as the default model. Google currently lists a free tier for selected Gemini API models, including free input/output tokens, subject to availability and rate limits. Free-tier content may be used to improve Google's products, so do not submit private or sensitive information. See [Gemini API pricing and terms](https://ai.google.dev/gemini-api/docs/pricing).
 
-1. Set the host secret `OPENAI_API_KEY`.
-2. Optionally set `OPENAI_MODEL` (default `gpt-4.1-mini`) and `PORT`.
-3. Install dependencies with `npm install`.
-4. Start with `npm start`.
-5. Check `https://YOUR-HOST/health`.
+### 1. Create a Gemini API key
+1. Open [Google AI Studio](https://aistudio.google.com/).
+2. Sign in with your Google account.
+3. Open the API keys page and create an API key.
+4. Keep the key private. Do not paste it into GitHub, chat, or the Lua client.
 
-Never put your API key in the Lua client or commit it to GitHub.
+Free-tier access and model quotas depend on Google's current eligibility and limits. If AI Studio says the project/model is unavailable, the backend will not be able to call it.
 
-## Configure Delta
-Edit `client/DeltaClient.lua`. Replace `BACKEND_URL` with your deployed HTTPS endpoint ending in `/analyze`. Paste the script into Delta and run it. The client requires an HTTP request function exposed by the executor; availability varies by Delta version.
+### 2. Deploy the backend on Render
+GitHub stores the source; it does not run the API. This repo includes `render.yaml` for a Render Blueprint.
 
-## Test
+1. Open [Render](https://render.com/) and sign in.
+2. Connect the GitHub account that owns this repository.
+3. In the Render Dashboard choose **New > Blueprint** and select `farm3anonymouseroblastpentest-maker/Delta-AI-Revenge-Bot`.
+4. Review the `delta-ai-revenge-bot` service. The blueprint sets `backend` as the root directory, `npm install` as the build command, `npm start` as the start command, and `/health` as the health check.
+5. When prompted, add your Gemini key as the secret `GEMINI_API_KEY`.
+6. Deploy. When deployment finishes, open the service URL followed by `/health`. It should return `"ok":true` and `"configured":true`.
+7. Copy the HTTPS service URL and append `/analyze`.
+
+Render's free web services are suitable for testing but spin down after 15 minutes without inbound traffic; the first request after sleep can take about a minute. They also have monthly usage limits. See [Render free instance limits](https://render.com/docs/free) and [Render's first deploy guide](https://render.com/docs/your-first-deploy).
+
+### 3. Configure the Delta client
+Open `client/DeltaClient.lua` and replace `BACKEND_URL` with the full HTTPS URL ending in `/analyze`. Paste the script into Delta and run it. The client requires an HTTP request function exposed by the executor; support varies by Delta version.
+
+### 4. Test
 Paste a message into the panel, press Analyze, review the result, and use Copy if available. The script does not send the comeback for you.
 
 ## API
-- `GET /health`
-- `POST /analyze` with JSON: `{"message":"..."}`
+- `GET /health` — service status and provider configuration.
+- `POST /analyze` — JSON body: `{"message":"..."}`.
 
-
-## One-click-style Render setup
-
-This repository includes `render.yaml` for a Render Blueprint deployment.
-
-1. Open [Render](https://render.com/) and create/sign in to an account.
-2. Connect the GitHub account that owns this repository. Render's docs say private repositories can be selected after the Git provider is connected.
-3. In the Render Dashboard choose **New > Blueprint** and select `farm3anonymouseroblastpentest-maker/Delta-AI-Revenge-Bot`.
-4. Review the service named `delta-ai-revenge-bot`. The blueprint sets the root directory to `backend`, build command to `npm install`, start command to `npm start`, and health check to `/health`.
-5. When prompted, enter `OPENAI_API_KEY` as a secret in Render. Do not paste it into GitHub or this README.
-6. Deploy. When it finishes, open the service URL plus `/health`. A configured service should return JSON with `"ok":true` and `"configured":true`.
-7. Copy the service's HTTPS URL and add `/analyze` to it. Put that full URL into `BACKEND_URL` in `client/DeltaClient.lua`.
-
-### Free-host limitations and API billing
-
-Render currently offers free web services for testing/hobby projects, but they spin down after 15 minutes without inbound traffic; the first request after sleep can take about a minute. Free services also have usage limits and are not recommended for production. See [Render's free-instance limits](https://render.com/docs/free).
-
-OpenAI API billing is separate from ChatGPT billing. A ChatGPT Free account does not automatically include API usage credits. Check API billing and pricing before adding an API key: [OpenAI billing explanation](https://help.openai.com/en/articles/9039756-managing-billing-for-the-api-platform).
+The backend enforces a request-size limit and per-IP rate limit. Never commit API keys or other secrets.
